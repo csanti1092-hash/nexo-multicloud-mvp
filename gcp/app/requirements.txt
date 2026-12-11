@@ -1,5 +1,5 @@
 flask==3.1.*
-gunicorn==23.*
+gunicorn==27.*
 requests==2.32.*
 google-auth==2.*
 google-cloud-firestore==2.*
