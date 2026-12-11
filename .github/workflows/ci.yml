@@ -42,7 +42,7 @@ jobs:
         stack: [bootstrap/aws-state, stacks/aws, stacks/gcp-base, stacks/gcp-run, stacks/azure]
     steps:
       - uses: actions/checkout@v4
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@v4
         with: { terraform_version: 1.10.5 }
       - run: terraform fmt -check -recursive infra
       - name: init + validate (sin backend)
