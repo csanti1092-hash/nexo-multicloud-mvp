@@ -1,0 +1,151 @@
+openapi: 3.0.3
+info:
+  title: Universidad Nexo Global · API del MVP multinube
+  version: 5.0.0
+  description: |
+    Contrato público (SPEC §6). Base `/v1`, JSON UTF-8, fechas UTC ISO-8601, importes enteros en céntimos PEN.
+    Usuarios: `Authorization: Bearer <access_token>` (Lambda Authorizer). Integraciones: SigV4 (`/mock/*`),
+    HMAC (`/v1/webhooks/payments`), Google ID token (Cloud Run, interno). `X-Correlation-Id` y `traceparent`
+    se propagan; el correlationId nunca autoriza. La definición desplegable está en
+    `infra/stacks/aws/api.tf` (OpenAPI generado); `tests/contract` verifica que ambas coincidan.
+servers:
+  - url: https://{cloudfront}/
+    variables: { cloudfront: { default: dxxxxxxxx.cloudfront.net } }
+components:
+  securitySchemes:
+    jwt: { type: http, scheme: bearer, bearerFormat: JWT, description: "RS256; iss/aud/exp/nbf validados; roles Student|Tutor|Auditor|Administrator|HelpDesk" }
+    sigv4: { type: apiKey, in: header, name: Authorization, description: "AWS SigV4 (execute-api) — sólo roles IAM del MVP y rol federado de Jobs GCP" }
+    hmac: { type: apiKey, in: header, name: X-Nexo-Signature, description: "hex(HMAC-SHA256(secret, timestamp + '.' + body)); X-Nexo-Timestamp ±300 s" }
+  parameters:
+    IdempotencyKey: { name: Idempotency-Key, in: header, required: true, schema: { type: string, maxLength: 128 } }
+    CorrelationId: { name: X-Correlation-Id, in: header, required: false, schema: { type: string, pattern: "^[A-Za-z0-9._:-]{4,80}$" } }
+  schemas:
+    Error:
+      type: object
+      required: [code, message, retryable]
+      properties:
+        code: { type: string, enum: [BAD_REQUEST, UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, CONFLICT, BUSINESS_RULE, RATE_LIMITED, UNAVAILABLE, INTERNAL] }
+        message: { type: string }
+        correlationId: { type: string }
+        retryable: { type: boolean }
+        reasons: { type: array, items: { type: object } }
+    Status: { type: string, enum: [RECEIVED, VALIDATED, RESERVED, PAYMENT_PENDING, PAID, PENDING_REGISTRATION, ENROLLED, COMPENSATING, REFUNDED, REJECTED, MANUAL_REVIEW] }
+    EnrollmentRequest:
+      type: object
+      required: [sectionIds]
+      properties:
+        term: { type: string, example: "2027-I" }
+        sectionIds: { type: array, minItems: 1, maxItems: 6, items: { type: string }, example: [SEC-102, SEC-106] }
+    Accepted:
+      type: object
+      properties:
+        requestId: { type: string }
+        status: { $ref: "#/components/schemas/Status" }
+        statusUrl: { type: string }
+        correlationId: { type: string }
+        amountCents: { type: integer }
+    Enrollment:
+      type: object
+      properties:
+        requestId: { type: string }
+        status: { $ref: "#/components/schemas/Status" }
+        message: { type: string, example: "Pago confirmado. Matrícula en procesamiento. No vuelva a pagar." }
+        sections: { type: array, items: { type: object } }
+        amount: { type: integer }
+        orderId: { type: string }
+        reservationExpiresAt: { type: integer }
+        milestones: { type: array, items: { type: object, properties: { status: { type: string }, at: { type: string } } } }
+  responses:
+    Err: { description: Error uniforme, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+security: [{ jwt: [] }]
+paths:
+  /v1/auth/login:
+    post:
+      summary: Login de cuentas ficticias (AUTH_MODE=mock; no es Entra ID)
+      security: []
+      requestBody: { content: { application/json: { schema: { type: object, properties: { username: { type: string }, password: { type: string } } } } } }
+      responses: { "200": { description: access_token RS256 (exp 10 min) }, "401": { $ref: "#/components/responses/Err" }, "429": { $ref: "#/components/responses/Err" } }
+  /v1/auth/accounts:
+    get: { summary: Cuentas de demo (sin contraseñas), security: [], responses: { "200": { description: OK } } }
+  /idp/.well-known/jwks.json:
+    get: { summary: JWKS público del IdP mock, security: [], responses: { "200": { description: JWKS } } }
+  /idp/.well-known/openid-configuration:
+    get: { summary: Metadatos OIDC del IdP mock, security: [], responses: { "200": { description: OK } } }
+  /v1/offer:
+    get:
+      summary: "F01 · Oferta CQRS (Student, HelpDesk, Administrator); no consulta el Core"
+      parameters: [{ name: term, in: query, schema: { type: string } }]
+      responses: { "200": { description: "{term, asOf, sections[]}" } }
+  /v1/enrollments:
+    post:
+      summary: "F02 · Inicia SAGA multi-curso con un solo cobro (Student). 422 si no elegible (cruces, prerrequisitos, deuda)."
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }, { $ref: "#/components/parameters/CorrelationId" }]
+      requestBody: { content: { application/json: { schema: { $ref: "#/components/schemas/EnrollmentRequest" } } } }
+      responses: { "202": { description: Aceptada, content: { application/json: { schema: { $ref: "#/components/schemas/Accepted" } } } }, "409": { $ref: "#/components/responses/Err" }, "422": { $ref: "#/components/responses/Err" } }
+    get:
+      summary: "Solicitudes propias (Student) o por ?studentId= (HelpDesk, Administrator)"
+      responses: { "200": { description: OK } }
+  /v1/enrollments/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    get: { summary: "F05 · Estado e hitos (propietario/HelpDesk/Admin; 404 a terceros)", responses: { "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Enrollment" } } } }, "404": { $ref: "#/components/responses/Err" } } }
+  /v1/enrollments/{id}/pay:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    post:
+      summary: "F02/F04 · Captura de la orden existente; nunca un nuevo cargo por reintento"
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody: { content: { application/json: { schema: { type: object, properties: { paymentOrderId: { type: string } } } } } }
+      responses: { "202": { description: Enviado o estado actual }, "409": { $ref: "#/components/responses/Err" }, "422": { $ref: "#/components/responses/Err" } }
+  /v1/me/schedule:
+    get: { summary: Horario matriculado del alumno (V4), responses: { "200": { description: OK } } }
+  /v1/webhooks/payments:
+    post:
+      summary: "Webhook de Azure Pagos Digitales (HMAC). 202 sólo tras encolar en SQS"
+      security: [{ hmac: [] }]
+      responses: { "202": { description: Encolado }, "401": { $ref: "#/components/responses/Err" } }
+  /v1/students/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    get: { summary: "F07/F08 · Perfil 360, señales con fuente/frescura y riesgo (Tutor asignado) → Cloud Run vía WIF", responses: { "200": { description: OK }, "403": { $ref: "#/components/responses/Err" } } }
+  /v1/students/{id}/interventions:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    get: { summary: "F09 · Historial (Tutor asignado)", responses: { "200": { description: OK } } }
+    post:
+      summary: "F09 · Registrar intervención auditada (Tutor asignado)"
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody: { content: { application/json: { schema: { type: object, properties: { type: { type: string, enum: [LLAMADA, REUNION, DERIVACION_BIENESTAR, CORREO] }, note: { type: string, maxLength: 500 } } } } } }
+      responses: { "201": { description: Creada }, "403": { $ref: "#/components/responses/Err" } }
+  /v1/evidence:
+    get:
+      summary: "F11 · Expediente con completitud (Auditor con ámbito) → API Evidencias (IAM)"
+      parameters: [{ name: studentId, in: query, required: true, schema: { type: string } }, { name: courseId, in: query, schema: { type: string } }, { name: assessmentId, in: query, schema: { type: string } }]
+      responses: { "200": { description: OK }, "403": { $ref: "#/components/responses/Err" } }
+  /v1/evidence/{id}/verify:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    post:
+      summary: "F11 · Recalcula SHA-256 (mode=custody) o prueba negativa (mode=tampered-copy)"
+      responses: { "200": { description: VERIFIED | MISMATCH } }
+  /v1/evidence/{id}/download:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    get: { summary: "F11 · URL firmada (5 min) sólo tras VERIFIED", responses: { "200": { description: OK }, "422": { $ref: "#/components/responses/Err" } } }
+  /v1/operations:
+    get: { summary: Operaciones recientes (Administrator), responses: { "200": { description: OK } } }
+  /v1/operations/summary:
+    get: { summary: "Métricas p50/p95 (con n), colas y DLQ (Administrator)", responses: { "200": { description: OK } } }
+  /v1/operations/{correlationId}:
+    parameters: [{ name: correlationId, in: path, required: true, schema: { type: string } }]
+    get: { summary: "Estado, nodos/aristas observados, timeline AWS+GCP y enlaces a trazas (Administrator; HelpDesk sin trazas)", responses: { "200": { description: OK } } }
+  /v1/finops:
+    get: { summary: "Estimación por nube, presupuestos y etiquetas (Administrator)", responses: { "200": { description: OK } } }
+  /v1/demo/scenarios:
+    post: { summary: "Escenario de fallo aislado por runId (Administrator)", responses: { "202": { description: OK } } }
+  /v1/demo/reset:
+    post: { summary: "Fixtures nuevos (runId) (Administrator)", responses: { "202": { description: OK } } }
+  /v1/demo/state:
+    get: { summary: "Cupos, contadores y escenario de mocks (Administrator)", responses: { "200": { description: OK } } }
+  /v1/demo/outbox/replay:
+    post: { summary: "Runbook: re-publicar outbox pendiente (Administrator)", responses: { "202": { description: OK } } }
+  /v1/demo/jobs/{job}:
+    parameters: [{ name: job, in: path, required: true, schema: { type: string, enum: [ingest, evidence, risk] } }]
+    post: { summary: "Ejecuta Cloud Run Job / reevaluación (lista cerrada) vía WIF (Administrator)", responses: { "202": { description: OK } } }
+  /mock/{proxy+}:
+    parameters: [{ name: proxy+, in: path, required: true, schema: { type: string } }]
+    get: { summary: "Sistemas corporativos simulados (SigV4)", security: [{ sigv4: [] }], responses: { "200": { description: OK } } }

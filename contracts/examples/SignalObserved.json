@@ -1,0 +1,3 @@
+{"schemaVersion":1,"eventId":"sig-lms-2-v2","eventType":"SignalObserved","source":"ingesta-lms","occurredAt":"2026-12-11T20:05:00Z",
+ "correlationId":"COR-JOB-INGEST-abc","causationId":null,"aggregateId":"U-881","aggregateVersion":2,
+ "data":{"source":"lms","sourceId":"lms-2","externalId":"U-881","signalType":"lms_days_without_access","value":9,"sourceVersion":2,"observedAt":"2026-12-11T20:04:00Z"}}

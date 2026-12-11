@@ -1,0 +1,180 @@
+{
+  "Comment": "SAGA orquestada de matrícula (PAT02). validar->reservar->orden->pago (callback)->registro (callback)->confirmación | compensación (reversa + liberación) | MANUAL_REVIEW sin reversa ciega. SPEC DS-02.",
+  "StartAt": "ValidateAndReserve",
+  "States": {
+    "ValidateAndReserve": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${reservations_fn}",
+        "Payload": {"action": "validate_reserve", "requestId.$": "$.requestId", "correlationId.$": "$.correlationId"}
+      },
+      "ResultSelector": {"outcome.$": "$.Payload.outcome"},
+      "ResultPath": "$.reserve",
+      "Retry": [{
+        "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException", "TransientError"],
+        "IntervalSeconds": 2, "BackoffRate": 2, "MaxAttempts": 3, "JitterStrategy": "FULL"
+      }],
+      "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "ReleaseOnError"}],
+      "Next": "IsReserved"
+    },
+    "IsReserved": {
+      "Type": "Choice",
+      "Choices": [{"Variable": "$.reserve.outcome", "StringEquals": "RESERVED", "Next": "CreatePaymentOrder"}],
+      "Default": "Rejected"
+    },
+    "CreatePaymentOrder": {
+      "Type": "Task",
+      "Comment": "Guarda taskToken (tabla Correlation) y crea la orden idempotente. Espera el callback PaymentConfirmed.",
+      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "Parameters": {
+        "FunctionName": "${payments_fn}",
+        "Payload": {"action": "create_order", "requestId.$": "$.requestId", "correlationId.$": "$.correlationId", "taskToken.$": "$$.Task.Token"}
+      },
+      "TimeoutSeconds": ${payment_timeout_seconds},
+      "ResultPath": "$.payment",
+      "Retry": [{
+        "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException", "TransientError"],
+        "IntervalSeconds": 2, "BackoffRate": 2, "MaxAttempts": 3, "JitterStrategy": "FULL"
+      }],
+      "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "ExpireReservation"}],
+      "Next": "RegisterEnrollment"
+    },
+    "ExpireReservation": {
+      "Type": "Task",
+      "Comment": "Comprobación explícita de expiración: libera sólo si sigue sin pago.",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${reservations_fn}",
+        "Payload": {"action": "expire", "requestId.$": "$.requestId", "correlationId.$": "$.correlationId"}
+      },
+      "ResultSelector": {"outcome.$": "$.Payload.outcome"},
+      "ResultPath": "$.expire",
+      "Retry": [{"ErrorEquals": ["States.ALL"], "IntervalSeconds": 2, "BackoffRate": 2, "MaxAttempts": 3}],
+      "Next": "AfterExpire"
+    },
+    "AfterExpire": {
+      "Type": "Choice",
+      "Choices": [
+        {"Variable": "$.expire.outcome", "StringEquals": "PAYMENT_IN_FLIGHT", "Next": "WaitBeforeReconcile"},
+        {"Variable": "$.expire.outcome", "StringEquals": "ALREADY_PAID", "Next": "RegisterEnrollment"},
+        {"Variable": "$.expire.outcome", "StringEquals": "ALREADY_PENDING_REGISTRATION", "Next": "RegisterEnrollment"}
+      ],
+      "Default": "Rejected"
+    },
+    "WaitBeforeReconcile": {"Type": "Wait", "Seconds": 10, "Next": "ReconcilePayment"},
+    "ReconcilePayment": {
+      "Type": "Task",
+      "Comment": "Pago capturado sin webhook procesado: consulta por orderId antes de decidir.",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${payments_fn}",
+        "Payload": {"action": "reconcile", "requestId.$": "$.requestId", "correlationId.$": "$.correlationId"}
+      },
+      "ResultSelector": {"outcome.$": "$.Payload.outcome"},
+      "ResultPath": "$.reconcile",
+      "Retry": [{"ErrorEquals": ["States.ALL"], "IntervalSeconds": 3, "BackoffRate": 2, "MaxAttempts": 3}],
+      "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "ManualReview"}],
+      "Next": "AfterReconcile"
+    },
+    "AfterReconcile": {
+      "Type": "Choice",
+      "Choices": [
+        {"Variable": "$.reconcile.outcome", "StringEquals": "PAID", "Next": "RegisterEnrollment"},
+        {"Variable": "$.reconcile.outcome", "StringEquals": "PENDING_REGISTRATION", "Next": "RegisterEnrollment"}
+      ],
+      "Default": "ManualReview"
+    },
+    "RegisterEnrollment": {
+      "Type": "Task",
+      "Comment": "Guarda taskToken, PENDING_REGISTRATION y encola RegisterEnrollment (SQS Registro). Espera RegistrationResult.",
+      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "Parameters": {
+        "FunctionName": "${registration_fn}",
+        "Payload": {"action": "register", "requestId.$": "$.requestId", "correlationId.$": "$.correlationId", "taskToken.$": "$$.Task.Token"}
+      },
+      "TimeoutSeconds": ${registration_timeout_seconds},
+      "ResultPath": "$.registration",
+      "Retry": [{
+        "ErrorEquals": ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
+        "IntervalSeconds": 2, "BackoffRate": 2, "MaxAttempts": 3, "JitterStrategy": "FULL"
+      }],
+      "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "ManualReview"}],
+      "Next": "RegistrationOutcome"
+    },
+    "RegistrationOutcome": {
+      "Type": "Choice",
+      "Choices": [
+        {"Variable": "$.registration.result", "StringEquals": "ENROLLED", "Next": "Enrolled"},
+        {"Variable": "$.registration.result", "StringEquals": "REJECTED", "Next": "RefundPayment"}
+      ],
+      "Default": "ManualReview"
+    },
+    "RefundPayment": {
+      "Type": "Task",
+      "Comment": "Compensación 1/2: reversa idempotente; REFUNDED sólo con confirmación del proveedor.",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${payments_fn}",
+        "Payload": {"action": "refund", "requestId.$": "$.requestId", "correlationId.$": "$.correlationId"}
+      },
+      "ResultPath": null,
+      "Retry": [{"ErrorEquals": ["TransientError", "Lambda.ServiceException", "Lambda.TooManyRequestsException"], "IntervalSeconds": 2, "BackoffRate": 2, "MaxAttempts": 4, "JitterStrategy": "FULL"}],
+      "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "ManualReview"}],
+      "Next": "ReleaseReservation"
+    },
+    "ReleaseReservation": {
+      "Type": "Task",
+      "Comment": "Compensación 2/2: liberación idempotente de la reserva vía API Académica.",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${reservations_fn}",
+        "Payload": {"action": "release", "reason": "REGISTRATION_REJECTED", "requestId.$": "$.requestId", "correlationId.$": "$.correlationId"}
+      },
+      "ResultPath": null,
+      "Retry": [{"ErrorEquals": ["States.ALL"], "IntervalSeconds": 2, "BackoffRate": 2, "MaxAttempts": 4}],
+      "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "ManualReview"}],
+      "Next": "MarkRefunded"
+    },
+    "MarkRefunded": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${payments_fn}",
+        "Payload": {"action": "mark_refunded", "requestId.$": "$.requestId", "correlationId.$": "$.correlationId"}
+      },
+      "ResultPath": null,
+      "Retry": [{"ErrorEquals": ["States.ALL"], "IntervalSeconds": 2, "BackoffRate": 2, "MaxAttempts": 3}],
+      "Next": "Refunded"
+    },
+    "ManualReview": {
+      "Type": "Task",
+      "Comment": "Resultado incierto o compensación fallida: MANUAL_REVIEW, sin reversa a ciegas.",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${registration_fn}",
+        "Payload": {"action": "manual_review", "reason": "UNCERTAIN_OR_TIMEOUT", "requestId.$": "$.requestId", "correlationId.$": "$.correlationId"}
+      },
+      "ResultPath": null,
+      "Retry": [{"ErrorEquals": ["States.ALL"], "IntervalSeconds": 2, "BackoffRate": 2, "MaxAttempts": 3}],
+      "Next": "InManualReview"
+    },
+    "ReleaseOnError": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${reservations_fn}",
+        "Payload": {"action": "release", "reason": "SAGA_ERROR_BEFORE_PAYMENT", "requestId.$": "$.requestId", "correlationId.$": "$.correlationId"}
+      },
+      "ResultPath": null,
+      "Retry": [{"ErrorEquals": ["States.ALL"], "IntervalSeconds": 2, "BackoffRate": 2, "MaxAttempts": 2}],
+      "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.releaseError", "Next": "FailedBeforePayment"}],
+      "Next": "FailedBeforePayment"
+    },
+    "FailedBeforePayment": {"Type": "Fail", "Error": "SagaFailedBeforePayment", "Cause": "Error no recuperable antes del pago; sin cobro."},
+    "Rejected": {"Type": "Succeed", "Comment": "Rechazo de negocio (no elegible, sin cupos o reserva expirada); sin cobro."},
+    "Enrolled": {"Type": "Succeed"},
+    "Refunded": {"Type": "Succeed"},
+    "InManualReview": {"Type": "Succeed"}
+  }
+}

@@ -1,0 +1,7 @@
+project_id    = "utec-posgrado-01"
+region        = "us-central1"
+name_prefix   = "nexo-demo"
+state_bucket  = "<bucket de estado>"
+image         = "us-central1-docker.pkg.dev/utec-posgrado-01/nexo-demo-images/nexo-gcp@sha256:<digest>"
+azure_enabled = true
+max_instances = 2

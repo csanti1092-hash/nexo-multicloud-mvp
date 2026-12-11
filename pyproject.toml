@@ -1,0 +1,16 @@
+[tool.ruff]
+line-length = 130
+target-version = "py312"
+extend-exclude = ["infra", "frontend", "**/.build"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "S", "UP", "I"]
+ignore = ["S101", "B008", "UP017", "S104", "E731"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S", "E402", "I001"]
+"tests/e2e/**" = ["S", "E402", "I001"]
+
+[tool.pytest.ini_options]
+testpaths = ["aws/tests", "gcp/tests", "azure/tests", "tests/contract"]
+addopts = "--import-mode=importlib"

@@ -1,0 +1,8 @@
+subscription_id     = "<id de la suscripción utec-posgrado-cc971200>"
+resource_group_name = "rg-prg-arq-multinube"
+name_prefix         = "nexo-demo"
+unique_suffix       = "<sufijo del bootstrap>"
+state_bucket        = "<bucket de estado>"
+app_service_sku     = "F1"   # B1 si la cuota gratuita está agotada
+enable_monitoring   = true
+budget_emails       = []

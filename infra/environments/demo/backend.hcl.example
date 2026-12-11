@@ -1,0 +1,5 @@
+# Generado por `make bootstrap` (output backend_hcl). La clave (key) la aporta scripts/tf.sh por stack.
+bucket       = "nexo-demo-tfstate-<ACCOUNT_ID>-<SUFIJO>"
+region       = "us-east-1"
+encrypt      = true
+use_lockfile = true

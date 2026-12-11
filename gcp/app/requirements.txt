@@ -1,0 +1,9 @@
+flask==3.1.*
+gunicorn==23.*
+requests==2.32.*
+google-auth==2.*
+google-cloud-firestore==2.*
+google-cloud-storage==3.*
+boto3==1.*
+opentelemetry-sdk==1.*
+opentelemetry-exporter-gcp-trace==1.*

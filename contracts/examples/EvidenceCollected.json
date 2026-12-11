@@ -1,0 +1,5 @@
+{"schemaVersion":1,"eventId":"evc-EV-PROCTORING-PRC-SUP-001-g1765483200000000","eventType":"EvidenceCollected","source":"recoleccion-evidencias",
+ "occurredAt":"2026-12-11T20:10:00Z","correlationId":"COR-JOB-EVIDENCE-xyz","causationId":null,"aggregateId":"EV-PROCTORING-PRC-SUP-001","aggregateVersion":1,
+ "data":{"evidenceId":"EV-PROCTORING-PRC-SUP-001","bucket":"nexo-demo-evidence-temp-a1b2c3","objectName":"incoming/EV-PROCTORING-PRC-SUP-001",
+  "generation":"1765483200000000","source":"proctoring","kind":"supervision","studentId":"NX-001","courseId":"CS301","assessmentId":"ASMT-101",
+  "attemptId":"ATT-001","expectedHash":"5d41402abc4b2a76b9719d911017c592aa5d41402abc4b2a76b9719d911017c5"}}

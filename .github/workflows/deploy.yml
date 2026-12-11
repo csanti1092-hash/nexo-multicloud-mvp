@@ -1,0 +1,103 @@
+# CD manual y progresivo por stack con aprobación (environment "demo").
+# Autenticación SIN secretos de larga vida:
+#  - AWS: OIDC -> rol del bootstrap (vars.AWS_ROLE_ARN)
+#  - GCP: WIF para GitHub (vars.GCP_WIF_PROVIDER + vars.GCP_DEPLOY_SA) si el proyecto lo permite
+#  - Azure: OIDC (vars.AZURE_CLIENT_ID/TENANT_ID/SUBSCRIPTION_ID) si hay App Registration federada
+# Si una nube no tiene federación configurada, el job lo informa y se despliega desde Codespaces
+# (scripts/deploy.sh), que es la ruta principal para cuentas con permisos limitados.
+name: deploy
+on:
+  workflow_dispatch:
+    inputs:
+      stack:
+        description: "Stack"
+        type: choice
+        options: [aws, gcp-base, azure, gcp-run, frontend, smoke]
+        default: aws
+      action:
+        description: "Acción"
+        type: choice
+        options: [plan, apply]
+        default: plan
+permissions:
+  id-token: write
+  contents: read
+concurrency:
+  group: deploy-demo
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: demo
+    env:
+      NEXO_ENV: demo
+      TF_IN_AUTOMATION: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with: { terraform_version: 1.10.5, terraform_wrapper: false }
+      - name: Conftest
+        run: curl -sSL https://github.com/open-policy-agent/conftest/releases/download/v0.62.0/conftest_0.62.0_Linux_x86_64.tar.gz | sudo tar xz -C /usr/local/bin conftest
+
+      - name: AWS (OIDC) — necesario siempre (backend de estado)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - name: GCP (WIF)
+        if: ${{ (inputs.stack == 'gcp-base' || inputs.stack == 'gcp-run') && vars.GCP_WIF_PROVIDER != '' }}
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+      - uses: google-github-actions/setup-gcloud@v2
+        if: ${{ inputs.stack == 'gcp-run' && vars.GCP_WIF_PROVIDER != '' }}
+
+      - name: Azure (OIDC)
+        if: ${{ inputs.stack == 'azure' && vars.AZURE_CLIENT_ID != '' }}
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Verificar federación disponible
+        run: |
+          case "${{ inputs.stack }}" in
+            gcp-base|gcp-run) [[ -n "${{ vars.GCP_WIF_PROVIDER }}" ]] || { echo "::warning::GCP sin WIF para GitHub en este proyecto. Desplegar desde Codespaces: scripts/deploy.sh gcp"; echo "SKIP=1" >> $GITHUB_ENV; } ;;
+            azure) [[ -n "${{ vars.AZURE_CLIENT_ID }}" ]] || { echo "::warning::Azure sin OIDC (no hay App Registration). Desplegar desde Codespaces: scripts/deploy.sh azure"; echo "SKIP=1" >> $GITHUB_ENV; } ;;
+          esac
+
+      - name: Materializar configuración del entorno (variables del repositorio, sin secretos)
+        if: env.SKIP != '1'
+        run: |
+          mkdir -p infra/environments/demo
+          echo '${{ vars.BACKEND_HCL }}'      > infra/environments/demo/backend.hcl
+          echo '${{ vars.AWS_TFVARS }}'       > infra/environments/demo/aws.tfvars
+          echo '${{ vars.GCP_BASE_TFVARS }}'  > infra/environments/demo/gcp-base.tfvars
+          echo '${{ vars.GCP_RUN_TFVARS }}'   > infra/environments/demo/gcp-run.tfvars
+          echo '${{ vars.AZURE_TFVARS }}'     > infra/environments/demo/azure.tfvars
+
+      - name: Terraform ${{ inputs.action }} ${{ inputs.stack }}
+        if: env.SKIP != '1' && inputs.stack != 'frontend' && inputs.stack != 'smoke'
+        run: bash scripts/tf.sh ${{ inputs.stack }} ${{ inputs.action }} -auto
+
+      - name: Publicar app Azure
+        if: env.SKIP != '1' && inputs.stack == 'azure' && inputs.action == 'apply'
+        run: bash scripts/deploy-azure-app.sh
+
+      - name: Portal
+        if: inputs.stack == 'frontend' && inputs.action == 'apply'
+        run: bash scripts/publish-frontend.sh
+
+      - name: Smoke test
+        if: inputs.stack == 'smoke'
+        run: python3 tests/e2e/smoke.py
+
+      - name: Resumen del plan
+        if: always() && env.SKIP != '1' && inputs.stack != 'frontend' && inputs.stack != 'smoke'
+        run: |
+          f=infra/stacks/${{ inputs.stack }}/.build/${{ inputs.stack }}.tfplan.json
+          [[ -f $f ]] && jq -r '.resource_changes[] | select(.change.actions!=["no-op"]) | "\(.change.actions|join(",")) \(.address)"' $f >> $GITHUB_STEP_SUMMARY || true

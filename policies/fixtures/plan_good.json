@@ -1,0 +1,5 @@
+{"resource_changes": [
+ {"address": "module.queue[\"cqrs\"].aws_sqs_queue.this", "type": "aws_sqs_queue", "change": {"actions": ["create"], "after": {"name": "nexo-demo-cqrs", "redrive_policy": "{\"maxReceiveCount\":5}", "sqs_managed_sse_enabled": true, "tags_all": {"project": "nexo-global", "environment": "demo", "cost_center": "utech", "managed_by": "terraform", "owner": "architecture-team"}}}},
+ {"address": "google_storage_bucket.custody", "type": "google_storage_bucket", "change": {"actions": ["create"], "after": {"public_access_prevention": "enforced", "uniform_bucket_level_access": true, "retention_policy": [{"is_locked": false, "retention_period": 86400}], "effective_labels": {"project": "nexo-global"}}}},
+ {"address": "google_cloud_run_v2_service.svc[\"api-e360\"]", "type": "google_cloud_run_v2_service", "change": {"actions": ["create"], "after": {"template": [{"scaling": [{"min_instance_count": 0, "max_instance_count": 2}]}], "effective_labels": {"project": "nexo-global"}}}}
+]}

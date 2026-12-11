@@ -1,0 +1,11 @@
+project_id    = "utec-posgrado-01"
+region        = "us-central1"
+name_prefix   = "nexo-demo"
+unique_suffix = "<sufijo del bootstrap>"
+state_bucket  = "<bucket de estado>"
+# Flags por permisos (ver salida de scripts/preflight/gcp.sh)
+manage_apis               = true
+manage_project_iam        = true
+create_wif                = true
+create_firestore_database = true
+firestore_location        = "nam5"

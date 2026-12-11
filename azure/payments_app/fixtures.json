@@ -1,0 +1,14 @@
+{
+  "_comment": "Atención y Reclamos (Azure, Draw.io V3) - datos ficticios.",
+  "supportSignals": [
+    {"seq": 1, "externalId": "SUP-C-77", "signalType": "withdrawal_request", "value": "OPEN", "sourceVersion": 1, "observedDaysAgo": 2},
+    {"seq": 2, "externalId": "SUP-C-77", "signalType": "open_claims", "value": 1, "sourceVersion": 1, "observedDaysAgo": 1}
+  ],
+  "supportEvidence": [
+    {"evidenceSourceId": "SUP-CLM-001", "source": "support", "kind": "claim", "studentId": "NX-001", "courseId": "CS301",
+     "assessmentId": "ASMT-101", "attemptId": "ATT-001", "contentType": "application/json",
+     "content": "{\"claimId\":\"CLM-01\",\"type\":\"Reclamo de nota\",\"status\":\"ABIERTO\",\"message\":\"Solicito revisión de la pregunta 4 (texto sintético).\"}",
+     "expiresInHours": 168, "provideHash": true}
+  ],
+  "payerMap": {"NX-001": "P-001", "NX-002": "P-002", "NX-003": "P-003", "NX-004": "P-004"}
+}

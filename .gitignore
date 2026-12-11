@@ -1,0 +1,25 @@
+# Estado y planes de Terraform (pueden contener secretos)
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfplan.json
+**/.build/
+crash.log
+# Configuración local con identificadores de cuentas (usar *.example)
+infra/environments/*/*.tfvars
+infra/environments/*/backend.hcl
+.nexo.env
+.env
+# Evidencia generada (revisar antes de publicar)
+evidence/run-*/
+evidence/preflight/
+evidence/acceptance-*.json
+# Python / editores
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.venv/
+.DS_Store
+frontend/config.js

@@ -1,0 +1,25 @@
+{
+  "_comment": "Estimación preliminar 1 mes de demo, SIN free tier ni créditos ni impuestos (SPEC §13). Fuente: docs/07-finops.md. No es factura.",
+  "currency": "USD",
+  "estimatedAt": "2026-12-11",
+  "assumptions": "1,000 matrículas; 100k llamadas API; 300k invocaciones Lambda 512MB x 0.3s; 30k transiciones Step Functions; GCP 100k solicitudes Cloud Run; Azure App Service F1 (gratuito) + App Insights con tope diario 0.1 GB.",
+  "clouds": {
+    "aws": {"subtotal": 12.56, "budgetUsd": 20, "items": [
+      {"item": "Lambda", "usd": 0.81}, {"item": "Step Functions Standard", "usd": 0.75},
+      {"item": "API Gateway REST", "usd": 0.35}, {"item": "SQS / EventBridge", "usd": 0.15},
+      {"item": "DynamoDB on-demand + Streams", "usd": 1.50}, {"item": "S3 / CloudFront", "usd": 1.00},
+      {"item": "CloudWatch / X-Ray", "usd": 5.00}, {"item": "Secrets Manager (2 secretos) / otros", "usd": 3.00}]},
+    "gcp": {"subtotal": 10.18, "budgetUsd": 20, "items": [
+      {"item": "Cloud Run Services/Jobs (min 0)", "usd": 0.80}, {"item": "Pub/Sub", "usd": 0.08},
+      {"item": "Firestore (base de datos nombrada)", "usd": 1.00}, {"item": "Cloud Storage (temp + custodia)", "usd": 1.00},
+      {"item": "Cloud Scheduler (3 jobs)", "usd": 0.30}, {"item": "Logging / Monitoring / Trace", "usd": 4.00},
+      {"item": "Artifact Registry / egreso", "usd": 3.00}]},
+    "azure": {"subtotal": 1.00, "budgetUsd": 10, "items": [
+      {"item": "App Service Plan Linux F1 (Free)", "usd": 0.00},
+      {"item": "Storage Account (Table, LRS)", "usd": 0.20},
+      {"item": "Log Analytics + Application Insights (tope 0.1 GB/día)", "usd": 0.80}]}
+  },
+  "total": 23.74,
+  "totalWithContingency30": 30.86,
+  "tags": {"project": "nexo-global", "environment": "demo", "cost_center": "utech", "managed_by": "terraform", "owner": "architecture-team", "initiative": "i01|i02|i03|shared"}
+}

@@ -1,0 +1,31 @@
+# Destrucción controlada (orden inverso). Requiere escribir DESTRUIR y aprobación del environment.
+name: destroy
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Escriba DESTRUIR para confirmar"
+        required: true
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  destroy:
+    if: ${{ inputs.confirm == 'DESTRUIR' }}
+    runs-on: ubuntu-latest
+    environment: demo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with: { terraform_version: 1.10.5, terraform_wrapper: false }
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+      - name: Configuración
+        run: |
+          mkdir -p infra/environments/demo
+          echo '${{ vars.BACKEND_HCL }}' > infra/environments/demo/backend.hcl
+          echo '${{ vars.AWS_TFVARS }}'  > infra/environments/demo/aws.tfvars
+      - name: "Destruir AWS (GCP/Azure: desde Codespaces si no hay federación)"
+        run: bash scripts/tf.sh aws destroy -auto

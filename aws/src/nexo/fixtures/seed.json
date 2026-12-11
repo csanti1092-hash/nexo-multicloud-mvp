@@ -1,0 +1,97 @@
+{
+  "_comment": "Datos 100% ficticios (SPEC §7 Datos de semilla). Importes en céntimos PEN. Ninguna persona real.",
+  "term": "2027-I",
+  "sections": [
+    {"sectionId": "SEC-101", "courseId": "CS301", "name": "Arquitectura de Software", "credits": 4, "capacity": 5, "priceCents": 30000,
+     "schedule": [{"day": "LUN", "start": "08:00", "end": "10:00"}, {"day": "MIE", "start": "08:00", "end": "10:00"}], "prereqs": ["CS201"], "teacher": "Dra. Valdivia (ficticia)"},
+    {"sectionId": "SEC-102", "courseId": "CS310", "name": "Computación en la Nube", "credits": 4, "capacity": 5, "priceCents": 30000,
+     "schedule": [{"day": "LUN", "start": "10:00", "end": "12:00"}, {"day": "MIE", "start": "10:00", "end": "12:00"}], "prereqs": [], "teacher": "Mg. Quispe (ficticio)"},
+    {"sectionId": "SEC-103", "courseId": "CS320", "name": "Seguridad de la Información", "credits": 3, "capacity": 3, "priceCents": 25000,
+     "schedule": [{"day": "MAR", "start": "08:00", "end": "10:00"}, {"day": "JUE", "start": "08:00", "end": "10:00"}], "prereqs": [], "teacher": "Ing. Herrera (ficticio)"},
+    {"sectionId": "SEC-104", "courseId": "IS330", "name": "Gestión de Proyectos TI", "credits": 3, "capacity": 4, "priceCents": 25000,
+     "schedule": [{"day": "LUN", "start": "09:00", "end": "11:00"}, {"day": "MIE", "start": "09:00", "end": "11:00"}], "prereqs": [], "teacher": "Mg. Campos (ficticia)"},
+    {"sectionId": "SEC-105", "courseId": "CS340", "name": "Analítica de Datos", "credits": 4, "capacity": 1, "priceCents": 30000,
+     "schedule": [{"day": "VIE", "start": "08:00", "end": "12:00"}], "prereqs": [], "teacher": "Dr. Ramos (ficticio)"},
+    {"sectionId": "SEC-106", "courseId": "HU200", "name": "Ética Profesional", "credits": 2, "capacity": 6, "priceCents": 15000,
+     "schedule": [{"day": "MAR", "start": "18:00", "end": "20:00"}], "prereqs": [], "teacher": "Lic. Flores (ficticia)"}
+  ],
+  "students": [
+    {"studentId": "NX-001", "name": "Ana Torres Demo", "program": "Ingeniería de Software", "completedCourses": ["CS201", "CS210"], "tutorId": "T-01"},
+    {"studentId": "NX-002", "name": "Bruno Paredes Demo", "program": "Ingeniería de Software", "completedCourses": ["CS201"], "tutorId": "T-01"},
+    {"studentId": "NX-003", "name": "Carla Rojas Demo", "program": "Sistemas de Información", "completedCourses": ["CS201"], "tutorId": "T-02"},
+    {"studentId": "NX-004", "name": "Diego Salas Demo", "program": "Sistemas de Información", "completedCourses": [], "tutorId": "T-02"}
+  ],
+  "accounts": [
+    {"studentId": "NX-001", "accountId": "FIN-001", "blockingDebtCents": 0, "overdueDebtCents": 15000, "overdueConcept": "Cuota de biblioteca 2026-II (no bloqueante)", "dueDate": "2026-11-15"},
+    {"studentId": "NX-002", "accountId": "FIN-002", "blockingDebtCents": 0, "overdueDebtCents": 0},
+    {"studentId": "NX-003", "accountId": "FIN-003", "blockingDebtCents": 50000, "overdueDebtCents": 50000, "overdueConcept": "Pensión 2026-II (bloqueante)", "dueDate": "2026-10-30"},
+    {"studentId": "NX-004", "accountId": "FIN-004", "blockingDebtCents": 0, "overdueDebtCents": 0}
+  ],
+  "users": [
+    {"username": "ana", "displayName": "Ana Torres Demo", "role": "Student", "studentId": "NX-001"},
+    {"username": "bruno", "displayName": "Bruno Paredes Demo", "role": "Student", "studentId": "NX-002"},
+    {"username": "carla", "displayName": "Carla Rojas Demo", "role": "Student", "studentId": "NX-003"},
+    {"username": "diego", "displayName": "Diego Salas Demo", "role": "Student", "studentId": "NX-004"},
+    {"username": "tutor.lucia", "displayName": "Lucía Méndez (tutora demo)", "role": "Tutor", "tutorId": "T-01", "scope": ["NX-001", "NX-002"]},
+    {"username": "tutor.mario", "displayName": "Mario Ruiz (tutor demo)", "role": "Tutor", "tutorId": "T-02", "scope": ["NX-003", "NX-004"]},
+    {"username": "auditor.elena", "displayName": "Elena Paz (auditora demo)", "role": "Auditor", "scope": ["NX-001", "NX-002"]},
+    {"username": "auditor.externo", "displayName": "Auditor sin ámbito (demo negativa)", "role": "Auditor", "scope": []},
+    {"username": "admin.ops", "displayName": "Operaciones TI (demo)", "role": "Administrator", "scope": []},
+    {"username": "mesa.ayuda", "displayName": "Mesa de Ayuda (demo)", "role": "HelpDesk", "scope": []}
+  ],
+  "identityMap": [
+    {"source": "core", "externalId": "NX-001", "studentId": "NX-001", "confirmed": true},
+    {"source": "crm", "externalId": "L-001", "studentId": "NX-001", "confirmed": true},
+    {"source": "lms", "externalId": "U-881", "studentId": "NX-001", "confirmed": true},
+    {"source": "finance", "externalId": "FIN-001", "studentId": "NX-001", "confirmed": true},
+    {"source": "payments", "externalId": "P-001", "studentId": "NX-001", "confirmed": true},
+    {"source": "support", "externalId": "SUP-C-77", "studentId": "NX-001", "confirmed": true},
+    {"source": "jobs", "externalId": "JOB-9", "studentId": "NX-001", "confirmed": true},
+    {"source": "surveys", "externalId": "SRV-31", "studentId": "NX-001", "confirmed": true},
+    {"source": "core", "externalId": "NX-002", "studentId": "NX-002", "confirmed": true},
+    {"source": "lms", "externalId": "U-882", "studentId": "NX-002", "confirmed": true},
+    {"source": "finance", "externalId": "FIN-002", "studentId": "NX-002", "confirmed": true},
+    {"source": "crm", "externalId": "L-099", "studentId": "NX-001", "confirmed": false},
+    {"source": "core", "externalId": "NX-003", "studentId": "NX-003", "confirmed": true},
+    {"source": "core", "externalId": "NX-004", "studentId": "NX-004", "confirmed": true},
+    {"source": "payments", "externalId": "P-002", "studentId": "NX-002", "confirmed": true},
+    {"source": "payments", "externalId": "P-003", "studentId": "NX-003", "confirmed": true},
+    {"source": "payments", "externalId": "P-004", "studentId": "NX-004", "confirmed": true}
+  ],
+  "signals": {
+    "lms": [
+      {"seq": 1, "externalId": "U-881", "signalType": "lms_days_without_access", "value": 2, "sourceVersion": 1, "observedDaysAgo": 7},
+      {"seq": 2, "externalId": "U-881", "signalType": "lms_days_without_access", "value": 9, "sourceVersion": 2, "observedDaysAgo": 0},
+      {"seq": 3, "externalId": "U-881", "signalType": "lms_partial_grade", "value": 15, "sourceVersion": 2, "observedDaysAgo": 0},
+      {"seq": 4, "externalId": "U-882", "signalType": "lms_days_without_access", "value": 1, "sourceVersion": 1, "observedDaysAgo": 0},
+      {"seq": 5, "externalId": "U-881", "signalType": "lms_days_without_access", "value": 2, "sourceVersion": 1, "observedDaysAgo": 7, "_note": "evento viejo reentregado: no debe sobrescribir (AC10)"}
+    ],
+    "finance": [
+      {"seq": 1, "externalId": "FIN-001", "signalType": "overdue_debt_cents", "value": 15000, "sourceVersion": 3, "observedDaysAgo": 0},
+      {"seq": 2, "externalId": "FIN-002", "signalType": "overdue_debt_cents", "value": 0, "sourceVersion": 1, "observedDaysAgo": 0}
+    ],
+    "crm": [
+      {"seq": 1, "externalId": "L-001", "signalType": "crm_segment", "value": "Pregrado - continuidad", "sourceVersion": 1, "observedDaysAgo": 3},
+      {"seq": 2, "externalId": "L-099", "signalType": "crm_segment", "value": "Lead duplicado 'Ana Torres'", "sourceVersion": 1, "observedDaysAgo": 1, "_note": "mapeo no confirmado: cuarentena (AC10)"},
+      {"seq": 3, "externalId": "L-777", "signalType": "crm_segment", "value": "Lead desconocido", "sourceVersion": 1, "observedDaysAgo": 1, "_note": "identidad desconocida: cuarentena"}
+    ],
+    "jobs": [
+      {"seq": 1, "externalId": "JOB-9", "signalType": "employability_status", "value": "Practicante en búsqueda", "sourceVersion": 1, "observedDaysAgo": 10}
+    ],
+    "surveys": [
+      {"seq": 1, "externalId": "SRV-31", "signalType": "satisfaction_score", "value": 3, "sourceVersion": 1, "observedDaysAgo": 20}
+    ]
+  },
+  "evidence": [
+    {"evidenceSourceId": "LMS-ACT-001", "source": "lms", "kind": "activity", "studentId": "NX-001", "courseId": "CS301", "assessmentId": "ASMT-101", "attemptId": "ATT-001",
+     "contentType": "application/json", "content": "{\"attemptId\":\"ATT-001\",\"startedAt\":\"2026-11-20T14:00:00Z\",\"submittedAt\":\"2026-11-20T15:28:00Z\",\"activity\":\"Examen parcial\"}", "expiresInHours": 48, "provideHash": true},
+    {"evidenceSourceId": "LMS-GRD-001", "source": "lms", "kind": "partial_grade", "studentId": "NX-001", "courseId": "CS301", "assessmentId": "ASMT-101", "attemptId": "ATT-001",
+     "contentType": "application/json", "content": "{\"grade\":15,\"scale\":20,\"type\":\"parcial\"}", "expiresInHours": 48, "provideHash": false},
+    {"evidenceSourceId": "PRC-SUP-001", "source": "proctoring", "kind": "supervision", "studentId": "NX-001", "courseId": "CS301", "assessmentId": "ASMT-101", "attemptId": "ATT-001",
+     "contentType": "text/plain", "content": "Registro de supervisión sintético. Sesión ATT-001. Sin incidencias críticas. Cámara activa 100%.", "expiresInHours": 6, "provideHash": true},
+    {"evidenceSourceId": "M365-RUB-001", "source": "m365", "kind": "rubric", "studentId": "NX-001", "courseId": "CS301", "assessmentId": "ASMT-101", "attemptId": "ATT-001",
+     "contentType": "application/pdf", "content": "%PDF-1.4\n% Rubrica sintetica ASMT-101 - criterio 1: 4/5, criterio 2: 3/5\n%%EOF", "expiresInHours": 72, "provideHash": false},
+    {"evidenceSourceId": "CORE-OFF-001", "source": "core", "kind": "official_grade", "studentId": "NX-001", "courseId": "CS301", "assessmentId": "ASMT-101", "attemptId": "ATT-001",
+     "contentType": "application/json", "content": "{\"officialGrade\":16,\"scale\":20,\"actaId\":\"ACTA-2026-II-77\"}", "expiresInHours": 720, "provideHash": true}
+  ]
+}

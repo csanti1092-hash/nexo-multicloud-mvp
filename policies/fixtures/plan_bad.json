@@ -1,0 +1,6 @@
+{"resource_changes": [
+ {"address": "aws_sqs_queue.x", "type": "aws_sqs_queue", "change": {"actions": ["create"], "after": {"name": "x", "redrive_policy": "", "sqs_managed_sse_enabled": false, "tags_all": {"project": "nexo-global"}}}},
+ {"address": "google_cloud_run_v2_service_iam_member.pub", "type": "google_cloud_run_v2_service_iam_member", "change": {"actions": ["create"], "after": {"member": "allUsers"}}},
+ {"address": "google_storage_bucket.b", "type": "google_storage_bucket", "change": {"actions": ["create"], "after": {"public_access_prevention": "inherited", "uniform_bucket_level_access": false, "retention_policy": [{"is_locked": true}], "effective_labels": {}}}},
+ {"address": "google_service_account_key.k", "type": "google_service_account_key", "change": {"actions": ["create"], "after": {}}}
+]}

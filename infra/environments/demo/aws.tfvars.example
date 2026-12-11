@@ -1,0 +1,14 @@
+# Copiar a aws.tfvars (ignorado por git). Sin secretos.
+region            = "us-east-1"
+name_prefix       = "nexo-demo"
+unique_suffix     = "<sufijo del bootstrap>"
+auth_mode         = "mock"             # entra sólo si hay App Registration (ver docs/05-seguridad.md)
+payments_provider = "azure"            # aws-mock si Azure no está disponible
+azure_app_name    = "nexo-demo-pagos-<sufijo>"
+gcp_enabled        = true
+gcp_project_id     = "utec-posgrado-01"
+gcp_project_number = "<número del proyecto: gcloud projects describe utec-posgrado-01 --format='value(projectNumber)'>"
+gcp_region         = "us-central1"
+budget_amount_usd  = 20
+budget_emails      = []                # p.ej. ["equipo@ejemplo.edu"]
+enable_api_access_logs = true          # false si la cuenta ya tiene rol CloudWatch de API Gateway

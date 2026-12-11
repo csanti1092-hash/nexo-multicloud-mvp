@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'">
+  <title>Universidad Nexo Global · Plataforma de Matrícula Digital (MVP multinube)</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">NX</span>
+      <div>
+        <strong>Universidad Nexo Global</strong>
+        <small>Plataforma de Matrícula Digital · MVP multinube AWS · Azure · GCP</small>
+      </div>
+    </div>
+    <div id="session" class="session"></div>
+  </header>
+  <div id="authBanner" class="auth-banner" hidden></div>
+  <nav id="tabs" class="tabs" aria-label="Vistas"></nav>
+  <main id="view" class="view" tabindex="-1"></main>
+  <footer class="footer">
+    Datos 100% ficticios · Demo académica (Proyecto Integrador UTEC) · <span id="buildInfo"></span>
+  </footer>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="config.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

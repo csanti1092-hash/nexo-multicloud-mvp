@@ -1,0 +1,4 @@
+{"schemaVersion":1,"eventId":"evt-EnrollmentConfirmed-REQ-1211-A1B2C3-v8","eventType":"EnrollmentConfirmed","source":"gestion-matricula",
+ "occurredAt":"2026-12-11T20:00:00.000Z","correlationId":"COR-9F1A22","causationId":null,"aggregateId":"REQ-1211-A1B2C3","aggregateVersion":8,
+ "traceparent":"00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+ "data":{"studentId":"NX-001","registrationId":"RG-REQ-1211-A1B2C3","term":"2027-I","sections":[{"sectionId":"SEC-102","availableSeats":4,"version":2},{"sectionId":"SEC-106","availableSeats":5,"version":2}]}}

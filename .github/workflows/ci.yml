@@ -1,0 +1,97 @@
+# CI: calidad, pruebas, IaC y seguridad SIN credenciales de nube (se ejecuta en cada push/PR).
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements-dev.txt
+      - name: Ruff
+        run: ruff check aws gcp azure tests
+      - name: Pruebas unitarias y de contrato (AWS con moto, GCP, Azure)
+        run: python -m pytest -q --junitxml=reports/pytest.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pytest-report, path: reports/ }
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Sintaxis ES modules
+        run: for f in frontend/js/*.js frontend/js/views/*.js; do node --experimental-default-type=module --check "$f"; done
+
+  terraform:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        stack: [bootstrap/aws-state, stacks/aws, stacks/gcp-base, stacks/gcp-run, stacks/azure]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with: { terraform_version: 1.10.5 }
+      - run: terraform fmt -check -recursive infra
+      - name: init + validate (sin backend)
+        working-directory: infra/${{ matrix.stack }}
+        run: terraform init -backend=false -input=false && terraform validate
+      - uses: terraform-linters/setup-tflint@v4
+      - name: tflint
+        working-directory: infra/${{ matrix.stack }}
+        run: tflint --init && tflint --minimum-failure-severity=error
+
+  policies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conftest (políticas deben aprobar el fixture bueno y rechazar el malo)
+        run: |
+          curl -sSL https://github.com/open-policy-agent/conftest/releases/download/v0.62.0/conftest_0.62.0_Linux_x86_64.tar.gz | tar xz conftest
+          ./conftest test --policy policies/terraform policies/fixtures/plan_good.json
+          if ./conftest test --policy policies/terraform policies/fixtures/plan_bad.json; then echo "las políticas no detectaron violaciones" && exit 1; fi
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Secretos en el repositorio (gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Checkov (IaC) - informativo
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: infra
+          framework: terraform
+          soft_fail: true
+          output_format: cli
+
+  build:
+    runs-on: ubuntu-latest
+    needs: [python]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Imagen GCP (build reproducible, sin push)
+        run: docker build -f gcp/app/Dockerfile -t nexo-gcp:ci .
+      - name: Paquetes Lambda y Azure
+        run: |
+          mkdir -p dist
+          (cd aws/src && zip -qr ../../dist/nexo-lambda.zip nexo -x '*__pycache__*')
+          (cd azure/payments_app && zip -qr ../../dist/azure-payments-app.zip . -x '*__pycache__*')
+          sha256sum dist/* | tee dist/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with: { name: artifacts, path: dist/ }
